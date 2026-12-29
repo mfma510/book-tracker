@@ -3,24 +3,28 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  Barcode,
-  BookMarked,
+  Award,
   BookOpen,
   CheckCircle2,
   Cloud,
   CloudOff,
+  Crown,
   Download,
+  Gamepad2,
   Heart,
   Home,
   Library,
   Loader2,
+  Lock,
   LogOut,
   MapPin,
   Plus,
+  ScanBarcode,
   Search,
-  Settings,
   ShoppingBag,
   Sparkles,
+  Star,
+  Trophy,
   Upload,
   UserCheck,
   XCircle,
@@ -69,18 +73,27 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const STATUS_LABELS: Record<BookStatus, string> = {
-  unread: "Unread",
+  unread: "To Read",
   reading: "Reading",
-  finished: "Finished",
-  wishlist: "Wishlist",
+  finished: "Finished!",
+  wishlist: "Wish List",
 };
 
 const STATUS_COLORS: Record<BookStatus, string> = {
-  unread: "bg-slate-800 text-slate-300 border-slate-700",
-  reading: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-  finished: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-  wishlist: "bg-pink-500/15 text-pink-300 border-pink-500/30",
+  unread: "bg-[#e0f2fe] text-slate-900",
+  reading: "bg-[#ffd43b] text-slate-900",
+  finished: "bg-[#4ade80] text-slate-900",
+  wishlist: "bg-[#ff94c2] text-slate-900",
 };
+
+function getReaderLevel(totalTitles: number, finishedCount: number) {
+  const xp = totalTitles * 10 + finishedCount * 25;
+  if (xp >= 500) return { level: 5, title: "Grand Book Master", xp, nextXp: 500, pct: 100 };
+  if (xp >= 250) return { level: 4, title: "Library Champion", xp, nextXp: 500, pct: Math.round(((xp - 250) / 250) * 100) };
+  if (xp >= 120) return { level: 3, title: "Story Hero", xp, nextXp: 250, pct: Math.round(((xp - 120) / 130) * 100) };
+  if (xp >= 40) return { level: 2, title: "Page Explorer", xp, nextXp: 120, pct: Math.round(((xp - 40) / 80) * 100) };
+  return { level: 1, title: "Book Rookie", xp, nextXp: 40, pct: Math.round((xp / 40) * 100) };
+}
 
 interface BookTrackerAppProps {
   userEmail?: string;
@@ -201,6 +214,59 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
     };
   }, [ownedBooks, wishlistBooks]);
 
+  const readerLevel = useMemo(
+    () => getReaderLevel(stats.totalTitles, stats.finished),
+    [stats.totalTitles, stats.finished]
+  );
+
+  const achievements = useMemo(
+    () => [
+      {
+        id: "first",
+        name: "First Book!",
+        desc: "Save your 1st book",
+        unlocked: stats.totalTitles >= 1,
+        color: "bg-[#ffd43b]",
+      },
+      {
+        id: "five",
+        name: "Book Explorer",
+        desc: "Collect 5 books",
+        unlocked: stats.totalTitles >= 5,
+        color: "bg-[#38bdf8]",
+      },
+      {
+        id: "ten",
+        name: "10 Books Club",
+        desc: "Collect 10 books",
+        unlocked: stats.totalTitles >= 10,
+        color: "bg-[#4ade80]",
+      },
+      {
+        id: "finisher",
+        name: "Story Finisher",
+        desc: "Finish reading 1 book",
+        unlocked: stats.finished >= 1,
+        color: "bg-[#ff94c2]",
+      },
+      {
+        id: "super_reader",
+        name: "Super Reader",
+        desc: "Finish 5 books!",
+        unlocked: stats.finished >= 5,
+        color: "bg-[#c084fc]",
+      },
+      {
+        id: "wisher",
+        name: "Star Wisher",
+        desc: "Add to your Wish List",
+        unlocked: stats.wishlist >= 1,
+        color: "bg-[#fb923c]",
+      },
+    ],
+    [stats]
+  );
+
   const buildBookFromLookup = (
     lookup: BookLookupResult,
     status: BookStatus = "unread",
@@ -239,7 +305,7 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
     const cleaned = cleanIsbn(rawCode);
     if (cleaned.length !== 10 && cleaned.length !== 13) {
       playFeedback("error");
-      showToast("Invalid ISBN format (must be 10 or 13 digits).");
+      showToast("Oops! ISBN needs 10 or 13 numbers.");
       return;
     }
 
@@ -249,7 +315,6 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
 
     try {
       const pair = normalizeIsbnPair(cleaned);
-      // 1. Instant offline exact-ISBN duplicate check BEFORE hitting network
       const exactMatch = findDuplicate(books, {
         isbn13: pair.isbn13,
         isbn10: pair.isbn10,
@@ -277,7 +342,6 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
         return;
       }
 
-      // 2. Not in local DB by ISBN — fetch metadata from Google Books / Open Library
       const res = await fetch(`/api/lookup?isbn=${encodeURIComponent(cleaned)}`);
       const data = (await res.json()) as {
         found: boolean;
@@ -299,7 +363,7 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
             {
               id: crypto.randomUUID(),
               isbn: pair.isbn13 || cleaned,
-              title: "Not found in API",
+              title: "Not found online",
               outcome: "not_found",
               timestamp: Date.now(),
             },
@@ -309,7 +373,6 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
         return;
       }
 
-      // 3. Fuzzy duplicate check (different edition / reprint of same Title + Author)
       const fuzzyMatch = findDuplicate(books, {
         isbn13: data.book.isbn13,
         isbn10: data.book.isbn10,
@@ -327,7 +390,6 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
         return;
       }
 
-      // 4. Brand new book!
       if (scanMode === "home_batch") {
         const newBook = buildBookFromLookup(data.book, "unread", defaultShelf);
         await saveBook(newBook);
@@ -347,7 +409,7 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
           },
           ...prev.slice(0, 29),
         ]);
-        showToast(`Auto-saved: ${newBook.title}`);
+        showToast(`1-UP! Auto-saved "${newBook.title}"!`);
       } else {
         playFeedback("success");
         setScanResult({
@@ -363,7 +425,7 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
         duplicate: { type: "none", confidence: 0 },
         notFound: true,
         error:
-          "Could not reach the lookup server (offline). Offline duplicate check confirms this ISBN is not in your library — you can still add it manually.",
+          "No internet right now, but good news — this ISBN is NOT in your library yet! You can add it manually.",
       });
     } finally {
       setIsLookingUp(false);
@@ -377,8 +439,8 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
     playFeedback("success");
     showToast(
       status === "wishlist"
-        ? `Added to Wishlist: ${book.title}`
-        : `Saved to Library (${book.location}): ${book.title}`
+        ? `Added to Wish List: ${book.title}!`
+        : `Awesome! Saved "${book.title}" to ${book.location}!`
     );
     setScanResult(null);
   };
@@ -390,7 +452,7 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
       updatedAt: Date.now(),
     };
     await saveBook(updated);
-    showToast(`Updated "${book.title}" copies to ${updated.quantity}.`);
+    showToast(`Now you have ${updated.quantity} copies of "${book.title}"!`);
     setScanResult(null);
   };
 
@@ -401,7 +463,8 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
       updatedAt: Date.now(),
     };
     await saveBook(updated);
-    showToast(`Moved "${book.title}" to your Library!`);
+    playFeedback("success");
+    showToast(`1-UP! Moved "${book.title}" to My Books!`);
   };
 
   const handleManualIsbnSubmit = (e: React.FormEvent) => {
@@ -419,9 +482,9 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
       const parsed = JSON.parse(text) as Book[];
       if (!Array.isArray(parsed)) throw new Error("Invalid JSON format");
       const count = await importBooksBulk(parsed);
-      showToast(`Successfully imported ${count} books!`);
+      showToast(`Imported ${count} books!`);
     } catch {
-      showToast("Invalid or corrupted JSON file.");
+      showToast("Oops! That JSON file could not be read.");
     } finally {
       e.target.value = "";
     }
@@ -436,36 +499,41 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
     }
   };
 
+  const navItems = [
+    { id: "scan", label: "Scan!", icon: ScanBarcode, activeBg: "bg-[#ffd43b] text-slate-900" },
+    { id: "library", label: "My Books", icon: Library, activeBg: "bg-[#38bdf8] text-slate-900" },
+    { id: "wishlist", label: "Wish List", icon: Star, activeBg: "bg-[#ff94c2] text-slate-900" },
+    { id: "settings", label: "Trophies", icon: Trophy, activeBg: "bg-[#4ade80] text-slate-900" },
+  ] as const;
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 pb-24 sm:pb-10">
-      {/* Top Header */}
-      <header className="sticky top-0 z-30 bg-slate-950/85 backdrop-blur-md border-b border-slate-800/80">
-        <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
-              <BookMarked className="w-5 h-5" />
+    <div className="min-h-screen pb-28 sm:pb-12">
+      {/* Nintendo Red Top Header */}
+      <header className="sticky top-0 z-30 bg-[#e60012] border-b-[3px] border-slate-900 shadow-[0_4px_0_#1e293b]">
+        <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#ffd43b] border-2 border-slate-900 shadow-[0_2px_0_#1e293b] flex items-center justify-center text-slate-900 shrink-0">
+              <Gamepad2 className="w-6 h-6 stroke-[2.5]" />
             </div>
-            <div>
-              <h1 className="text-base font-bold leading-tight tracking-tight">
+            <div className="min-w-0">
+              <h1 className="text-lg font-black leading-none tracking-tight text-white drop-shadow-[0_2px_0_#1e293b] truncate">
                 BookTracker
               </h1>
-              <p className="text-[11px] text-slate-400 leading-tight">
-                {stats.totalTitles} {stats.totalTitles === 1 ? "book" : "books"} in
-                library
-              </p>
+              <div className="flex items-center gap-1.5 mt-1">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ffd43b] text-slate-900 text-[10px] font-black border border-slate-900 leading-none">
+                  <Crown className="w-2.5 h-2.5" />
+                  Lv.{readerLevel.level}
+                </span>
+                <span className="text-[11px] font-extrabold text-red-100 truncate">
+                  {stats.totalTitles} {stats.totalTitles === 1 ? "Book" : "Books"}
+                </span>
+              </div>
             </div>
           </div>
 
           {/* Desktop Navigation */}
-          <nav className="hidden sm:flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
-            {(
-              [
-                { id: "scan", label: "Scan", icon: Barcode },
-                { id: "library", label: "Library", icon: Library },
-                { id: "wishlist", label: "Wishlist", icon: Heart },
-                { id: "settings", label: "Stats", icon: Settings },
-              ] as const
-            ).map((item) => {
+          <nav className="hidden sm:flex items-center gap-1.5 bg-slate-900/20 p-1 rounded-2xl border-2 border-slate-900/30">
+            {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
               return (
@@ -473,13 +541,13 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                     active
-                      ? "bg-sky-500 text-slate-950"
-                      : "text-slate-400 hover:text-slate-100"
+                      ? `${item.activeBg} border-2 border-slate-900 shadow-[0_2px_0_#1e293b]`
+                      : "text-white hover:bg-white/15"
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
+                  <Icon className="w-4 h-4 stroke-[2.5]" />
                   {item.label}
                 </button>
               );
@@ -487,27 +555,27 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
           </nav>
 
           {/* Storage sync pill + Sign Out */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
             <div
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-black game-pill ${
                 storageSource === "firebase"
-                  ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/25"
-                  : "bg-amber-500/10 text-amber-300 border-amber-500/25"
+                  ? "bg-[#4ade80] text-slate-900"
+                  : "bg-[#ffd43b] text-slate-900"
               }`}
               title={
                 storageSource === "firebase"
-                  ? "Connected to Firebase Firestore"
-                  : "Local Mode (IndexedDB) — configure .env.local for Firebase"
+                  ? "Saved safely in Firebase Cloud"
+                  : "Local Mode (IndexedDB)"
               }
             >
               {storageSource === "firebase" ? (
                 <>
-                  <Cloud className="w-3.5 h-3.5" />
+                  <Cloud className="w-3.5 h-3.5 stroke-[2.5]" />
                   <span className="hidden xs:inline">Cloud</span>
                 </>
               ) : (
                 <>
-                  <CloudOff className="w-3.5 h-3.5" />
+                  <CloudOff className="w-3.5 h-3.5 stroke-[2.5]" />
                   <span className="hidden xs:inline">Local</span>
                 </>
               )}
@@ -517,21 +585,21 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                 type="button"
                 onClick={onSignOut}
                 title={userEmail ? `Sign out (${userEmail})` : "Sign out"}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/25 text-xs font-medium transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white text-slate-900 text-xs font-black game-btn cursor-pointer"
               >
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Sign Out</span>
+                <LogOut className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span className="hidden md:inline">Exit</span>
               </button>
             )}
           </div>
         </div>
       </header>
 
-      {/* Toast Notification */}
+      {/* Playful Toast Notification */}
       {toast && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 text-xs font-medium shadow-xl flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-sky-400 shrink-0" />
-          {toast}
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-[#ffd43b] border-[3px] border-slate-900 shadow-[0_5px_0_#1e293b] text-slate-900 text-xs sm:text-sm font-black flex items-center gap-2 max-w-[90vw]">
+          <Sparkles className="w-4 h-4 shrink-0 stroke-[2.5]" />
+          <span>{toast}</span>
         </div>
       )}
 
@@ -540,46 +608,48 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
         {/* ================= SCAN TAB ================= */}
         {activeTab === "scan" && (
           <div className="space-y-4">
-            {/* Mode Selector */}
-            <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-900 border border-slate-800">
+            {/* Mode Selector (Joy-Con Style) */}
+            <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setScanMode("store_check")}
-                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                className={`flex items-center justify-center gap-2 py-3 px-3 rounded-2xl text-xs sm:text-sm font-black game-btn cursor-pointer ${
                   scanMode === "store_check"
-                    ? "bg-sky-500 text-slate-950 shadow"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-[#00a3ff] text-white"
+                    : "bg-white text-slate-700"
                 }`}
               >
-                <ShoppingBag className="w-4 h-4" />
-                Store Mode (Check)
+                <ShoppingBag className="w-4 h-4 stroke-[2.5]" />
+                Shop Mode (Check!)
               </button>
               <button
                 type="button"
                 onClick={() => setScanMode("home_batch")}
-                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                className={`flex items-center justify-center gap-2 py-3 px-3 rounded-2xl text-xs sm:text-sm font-black game-btn cursor-pointer ${
                   scanMode === "home_batch"
-                    ? "bg-emerald-500 text-slate-950 shadow"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-[#22c55e] text-white"
+                    : "bg-white text-slate-700"
                 }`}
               >
-                <Home className="w-4 h-4" />
-                Home Mode (Batch)
+                <Home className="w-4 h-4 stroke-[2.5]" />
+                Home Quest (Fast!)
               </button>
             </div>
 
-            {/* Shelf selector for quick/batch saving */}
-            <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
-              <div className="flex items-center gap-2 text-xs text-slate-400">
-                <MapPin className="w-4 h-4 text-sky-400" />
-                <span>Default shelf location:</span>
+            {/* Shelf selector */}
+            <div className="game-card rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-slate-800">
+                <span className="w-7 h-7 rounded-xl bg-[#ffd43b] border-2 border-slate-900 flex items-center justify-center">
+                  <MapPin className="w-4 h-4 stroke-[2.5]" />
+                </span>
+                <span>Save to Shelf:</span>
               </div>
               <input
                 type="text"
                 list="default-shelf-list"
                 value={defaultShelf}
                 onChange={(e) => setDefaultShelf(e.target.value)}
-                className="w-40 px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100 text-right focus:outline-none focus:border-sky-500"
+                className="w-40 px-3 py-1.5 rounded-xl bg-[#f0f9ff] border-2 border-slate-900 text-xs sm:text-sm font-black text-slate-900 text-right focus:outline-none focus:bg-white"
               />
               <datalist id="default-shelf-list">
                 {existingLocations.map((loc) => (
@@ -595,92 +665,93 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
             />
 
             {/* Manual ISBN Input */}
-            <form onSubmit={handleManualIsbnSubmit} className="flex gap-2">
+            <form onSubmit={handleManualIsbnSubmit} className="flex gap-2.5">
               <input
                 type="text"
                 inputMode="numeric"
                 value={manualIsbn}
                 onChange={(e) => setManualIsbn(e.target.value)}
-                placeholder="Or enter ISBN manually (e.g. 9780735211292)..."
-                className="flex-1 px-4 py-3 rounded-xl bg-slate-900 border border-slate-800 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-500"
+                placeholder="Or type ISBN number (e.g. 9780735211292)..."
+                className="flex-1 px-4 py-3 rounded-2xl bg-white border-[3px] border-slate-900 shadow-[0_4px_0_#1e293b] text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-[#fffbeb]"
               />
               <button
                 type="submit"
                 disabled={isLookingUp || !manualIsbn.trim()}
-                className="px-5 py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm transition cursor-pointer disabled:opacity-50"
+                className="px-5 py-3 rounded-2xl bg-[#ffd43b] text-slate-900 font-black text-sm game-btn cursor-pointer disabled:opacity-50"
               >
-                Check
+                Check!
               </button>
             </form>
 
             {/* Loading indicator */}
             {isLookingUp && (
-              <div className="p-6 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center gap-3 text-sm text-slate-300">
-                <Loader2 className="w-5 h-5 animate-spin text-sky-400" />
-                Checking your library & looking up book details...
+              <div className="game-card rounded-3xl p-6 flex items-center justify-center gap-3 text-sm font-black text-slate-800 bg-[#fef9c3]">
+                <Loader2 className="w-6 h-6 animate-spin text-[#e60012]" />
+                Searching the Book World...
               </div>
             )}
 
             {/* Scan Result Card */}
             {scanResult && !isLookingUp && (
-              <div className="rounded-2xl border overflow-hidden shadow-xl bg-slate-900 border-slate-800">
+              <div className="game-card rounded-3xl overflow-hidden">
                 {/* 1. EXACT DUPLICATE */}
                 {scanResult.duplicate.type === "exact_isbn" &&
                   scanResult.duplicate.matchedBook && (
                     <div>
-                      <div className="px-5 py-4 bg-rose-500/20 border-b border-rose-500/30 flex items-center gap-3">
-                        <XCircle className="w-7 h-7 text-rose-400 shrink-0" />
+                      <div className="px-5 py-4 bg-[#e60012] border-b-[3px] border-slate-900 flex items-center gap-3 text-white">
+                        <div className="w-10 h-10 rounded-2xl bg-white text-[#e60012] border-2 border-slate-900 flex items-center justify-center shrink-0">
+                          <XCircle className="w-6 h-6 stroke-[2.5]" />
+                        </div>
                         <div>
-                          <p className="text-sm font-bold text-rose-200 uppercase tracking-wide">
+                          <p className="text-sm sm:text-base font-black uppercase tracking-wide drop-shadow-[0_1px_0_#1e293b]">
                             {scanResult.duplicate.matchedBook.status === "wishlist"
-                              ? "ALREADY ON YOUR WISHLIST!"
-                              : "ALREADY IN YOUR LIBRARY — SKIP BUYING!"}
+                              ? "ALREADY ON YOUR WISH LIST!"
+                              : "HOLD ON! YOU ALREADY HAVE THIS!"}
                           </p>
-                          <p className="text-xs text-rose-300/90">
-                            ISBN {scanResult.isbn} is already recorded.
+                          <p className="text-xs font-bold text-red-100">
+                            Skip buying it! ISBN {scanResult.isbn} is already saved.
                           </p>
                         </div>
                       </div>
 
-                      <div className="p-5 flex gap-4">
+                      <div className="p-5 flex gap-4 bg-white">
                         <BookCover
                           url={scanResult.duplicate.matchedBook.coverUrl}
                           title={scanResult.duplicate.matchedBook.title}
                         />
                         <div className="flex-1 min-w-0 space-y-1.5">
-                          <h3 className="font-bold text-slate-100 leading-snug">
+                          <h3 className="font-black text-slate-900 leading-snug text-base">
                             {scanResult.duplicate.matchedBook.title}
                           </h3>
-                          <p className="text-xs text-slate-400">
+                          <p className="text-xs font-bold text-slate-600">
                             {scanResult.duplicate.matchedBook.authors.join(", ") ||
                               "Unknown author"}
                           </p>
                           <div className="flex flex-wrap gap-1.5 pt-1">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-sky-300 border border-slate-700">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#e0f2fe] text-slate-900 game-pill">
                               <MapPin className="w-3 h-3" />
                               {scanResult.duplicate.matchedBook.location}
                             </span>
                             <span
-                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-black game-pill ${
                                 STATUS_COLORS[scanResult.duplicate.matchedBook.status]
                               }`}
                             >
                               {STATUS_LABELS[scanResult.duplicate.matchedBook.status]}
                             </span>
-                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
-                              Copies: {scanResult.duplicate.matchedBook.quantity}
+                            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#ffd43b] text-slate-900 game-pill">
+                              ×{scanResult.duplicate.matchedBook.quantity}
                             </span>
                           </div>
                           {scanResult.duplicate.matchedBook.loanedTo && (
-                            <p className="text-xs text-amber-300 pt-1">
-                              Loaned to:{" "}
-                              <strong>{scanResult.duplicate.matchedBook.loanedTo}</strong>
+                            <p className="text-xs font-black text-amber-700 pt-1">
+                              Lent to: {scanResult.duplicate.matchedBook.loanedTo}
                             </p>
                           )}
                         </div>
                       </div>
 
-                      <div className="px-5 py-3 bg-slate-950/60 border-t border-slate-800 flex flex-wrap gap-2 justify-end">
+                      <div className="px-5 py-3.5 bg-slate-100 border-t-[3px] border-slate-900 flex flex-wrap gap-2 justify-end">
                         {scanResult.duplicate.matchedBook.status === "wishlist" ? (
                           <button
                             type="button"
@@ -690,9 +761,9 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                               );
                               setScanResult(null);
                             }}
-                            className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer"
+                            className="px-4 py-2 rounded-xl bg-[#22c55e] text-white text-xs font-black game-btn cursor-pointer"
                           >
-                            Bought → Move to Library
+                            Got It! → My Books
                           </button>
                         ) : (
                           <button
@@ -702,9 +773,9 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                                 scanResult.duplicate.matchedBook!
                               )
                             }
-                            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
+                            className="px-3.5 py-2 rounded-xl bg-[#ffd43b] text-slate-900 text-xs font-black game-btn cursor-pointer"
                           >
-                            + Add Extra Copy (+1)
+                            + Add Extra Copy
                           </button>
                         )}
                         <button
@@ -713,16 +784,16 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                             setModalBook(scanResult.duplicate.matchedBook!);
                             setIsEditingModal(true);
                           }}
-                          className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
+                          className="px-3.5 py-2 rounded-xl bg-white text-slate-900 text-xs font-black game-btn cursor-pointer"
                         >
-                          View / Edit
+                          Edit Card
                         </button>
                         <button
                           type="button"
                           onClick={() => setScanResult(null)}
-                          className="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 text-xs font-semibold cursor-pointer"
+                          className="px-4 py-2 rounded-xl bg-[#e60012] text-white text-xs font-black game-btn cursor-pointer"
                         >
-                          Skip & Close
+                          Skip It!
                         </button>
                       </div>
                     </div>
@@ -733,50 +804,52 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                   scanResult.duplicate.matchedBook &&
                   scanResult.lookup && (
                     <div>
-                      <div className="px-5 py-4 bg-amber-500/20 border-b border-amber-500/30 flex items-center gap-3">
-                        <AlertTriangle className="w-7 h-7 text-amber-400 shrink-0" />
+                      <div className="px-5 py-4 bg-[#ffd43b] border-b-[3px] border-slate-900 flex items-center gap-3 text-slate-900">
+                        <div className="w-10 h-10 rounded-2xl bg-white border-2 border-slate-900 flex items-center justify-center shrink-0">
+                          <AlertTriangle className="w-6 h-6 text-amber-600 stroke-[2.5]" />
+                        </div>
                         <div>
-                          <p className="text-sm font-bold text-amber-200">
-                            WARNING: SIMILAR EDITION ALREADY OWNED!
+                          <p className="text-sm sm:text-base font-black uppercase">
+                            WAIT A SEC! SIMILAR BOOK FOUND!
                           </p>
-                          <p className="text-xs text-amber-300/90">
-                            Different ISBN, but title/author matches &quot;
+                          <p className="text-xs font-bold text-slate-800">
+                            Different barcode, but it looks like &quot;
                             {scanResult.duplicate.matchedBook.title}&quot; on{" "}
-                            {scanResult.duplicate.matchedBook.location}.
+                            {scanResult.duplicate.matchedBook.location}!
                           </p>
                         </div>
                       </div>
 
-                      <div className="p-5 flex gap-4">
+                      <div className="p-5 flex gap-4 bg-white">
                         <BookCover
                           url={scanResult.lookup.coverUrl}
                           title={scanResult.lookup.title}
                         />
                         <div className="flex-1 min-w-0 space-y-1">
-                          <h3 className="font-bold text-slate-100">
+                          <h3 className="font-black text-slate-900">
                             {scanResult.lookup.title}
                           </h3>
-                          <p className="text-xs text-slate-400">
+                          <p className="text-xs font-bold text-slate-600">
                             {scanResult.lookup.authors.join(", ")}
                           </p>
-                          <p className="text-xs text-slate-500">
-                            New ISBN: {scanResult.lookup.isbn13}
+                          <p className="text-xs font-mono font-bold text-slate-500">
+                            ISBN: {scanResult.lookup.isbn13}
                           </p>
                         </div>
                       </div>
 
-                      <div className="px-5 py-3 bg-slate-950/60 border-t border-slate-800 flex flex-wrap gap-2 justify-end">
+                      <div className="px-5 py-3.5 bg-slate-100 border-t-[3px] border-slate-900 flex flex-wrap gap-2 justify-end">
                         <button
                           type="button"
                           onClick={() => handleQuickSave("unread")}
-                          className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-semibold cursor-pointer"
+                          className="px-4 py-2 rounded-xl bg-[#ffd43b] text-slate-900 text-xs font-black game-btn cursor-pointer"
                         >
                           Save This Edition Anyway
                         </button>
                         <button
                           type="button"
                           onClick={() => setScanResult(null)}
-                          className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
+                          className="px-4 py-2 rounded-xl bg-white text-slate-900 text-xs font-black game-btn cursor-pointer"
                         >
                           Skip
                         </button>
@@ -787,16 +860,18 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                 {/* 3. NEW BOOK FOUND */}
                 {scanResult.duplicate.type === "none" && scanResult.lookup && (
                   <div>
-                    <div className="px-5 py-4 bg-emerald-500/20 border-b border-emerald-500/30 flex items-center gap-3">
-                      <CheckCircle2 className="w-7 h-7 text-emerald-400 shrink-0" />
+                    <div className="px-5 py-4 bg-[#22c55e] border-b-[3px] border-slate-900 flex items-center gap-3 text-white">
+                      <div className="w-10 h-10 rounded-2xl bg-white text-[#16a34a] border-2 border-slate-900 flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="w-6 h-6 stroke-[2.5]" />
+                      </div>
                       <div>
-                        <p className="text-sm font-bold text-emerald-200">
+                        <p className="text-sm sm:text-base font-black uppercase tracking-wide drop-shadow-[0_1px_0_#1e293b]">
                           {scanMode === "home_batch"
-                            ? "AUTO-SAVED TO YOUR LIBRARY!"
-                            : "NOT IN YOUR LIBRARY — SAFE TO BUY!"}
+                            ? "1-UP! AUTO-SAVED TO MY BOOKS!"
+                            : "1-UP! NEW BOOK — SAFE TO GET!"}
                         </p>
-                        <p className="text-xs text-emerald-300/90">
-                          Source:{" "}
+                        <p className="text-xs font-bold text-emerald-50">
+                          Found on{" "}
                           {scanResult.lookup.source === "google_books"
                             ? "Google Books"
                             : "Open Library"}{" "}
@@ -805,19 +880,19 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                       </div>
                     </div>
 
-                    <div className="p-5 flex gap-4">
+                    <div className="p-5 flex gap-4 bg-white">
                       <BookCover
                         url={scanResult.lookup.coverUrl}
                         title={scanResult.lookup.title}
                       />
                       <div className="flex-1 min-w-0 space-y-1">
-                        <h3 className="font-bold text-slate-100 leading-snug">
+                        <h3 className="font-black text-slate-900 leading-snug text-base">
                           {scanResult.lookup.title}
                         </h3>
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs font-bold text-slate-600">
                           {scanResult.lookup.authors.join(", ") || "Unknown author"}
                         </p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs font-bold text-slate-500">
                           {[
                             scanResult.lookup.publisher,
                             scanResult.lookup.publishedDate,
@@ -832,14 +907,14 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                     </div>
 
                     {scanMode === "store_check" && (
-                      <div className="px-5 py-3 bg-slate-950/60 border-t border-slate-800 flex flex-wrap gap-2 justify-end">
+                      <div className="px-5 py-3.5 bg-slate-100 border-t-[3px] border-slate-900 flex flex-wrap gap-2 justify-end">
                         <button
                           type="button"
                           onClick={() => handleQuickSave("wishlist")}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pink-500/15 hover:bg-pink-500/25 text-pink-300 border border-pink-500/30 text-xs font-semibold cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#ff94c2] text-slate-900 text-xs font-black game-btn cursor-pointer"
                         >
-                          <Heart className="w-3.5 h-3.5" />
-                          Save to Wishlist
+                          <Star className="w-3.5 h-3.5 stroke-[2.5]" />
+                          Add to Wish List
                         </button>
                         <button
                           type="button"
@@ -852,16 +927,16 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                             setIsEditingModal(false);
                             setScanResult(null);
                           }}
-                          className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
+                          className="px-3.5 py-2 rounded-xl bg-white text-slate-900 text-xs font-black game-btn cursor-pointer"
                         >
-                          Edit & Save
+                          Edit First
                         </button>
                         <button
                           type="button"
                           onClick={() => handleQuickSave("unread")}
-                          className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold cursor-pointer"
+                          className="px-4 py-2 rounded-xl bg-[#22c55e] text-white text-xs font-black game-btn cursor-pointer"
                         >
-                          Save to Library
+                          Save to My Books!
                         </button>
                       </div>
                     )}
@@ -870,17 +945,18 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
 
                 {/* 4. NOT FOUND IN API */}
                 {scanResult.notFound && (
-                  <div className="p-5 space-y-3">
+                  <div className="p-5 space-y-3 bg-white">
                     <div className="flex items-start gap-3">
-                      <AlertTriangle className="w-6 h-6 text-amber-400 shrink-0 mt-0.5" />
+                      <div className="w-10 h-10 rounded-2xl bg-[#ffd43b] border-2 border-slate-900 flex items-center justify-center shrink-0">
+                        <AlertTriangle className="w-5 h-5 text-slate-900 stroke-[2.5]" />
+                      </div>
                       <div>
-                        <p className="text-sm font-bold text-slate-100">
-                          ISBN {scanResult.isbn} is not in your library, but no API record
-                          was found
+                        <p className="text-sm font-black text-slate-900">
+                          Mystery Book! ISBN {scanResult.isbn} is NOT in your library yet
                         </p>
-                        <p className="text-xs text-slate-400 mt-1">
+                        <p className="text-xs font-bold text-slate-600 mt-1">
                           {scanResult.error ||
-                            "Local, indie, or older editions are sometimes missing from Google Books and Open Library."}
+                            "We couldn't find this book online, so you can type its title and snap a photo of the cover!"}
                         </p>
                       </div>
                     </div>
@@ -888,7 +964,7 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                       <button
                         type="button"
                         onClick={() => setScanResult(null)}
-                        className="px-3.5 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-medium cursor-pointer"
+                        className="px-3.5 py-2 rounded-xl bg-slate-200 text-slate-900 text-xs font-black game-btn cursor-pointer"
                       >
                         Close
                       </button>
@@ -906,9 +982,9 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                           setIsEditingModal(false);
                           setScanResult(null);
                         }}
-                        className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-[#00a3ff] text-white text-xs font-black game-btn cursor-pointer"
                       >
-                        Add Manually
+                        Add Manually!
                       </button>
                     </div>
                   </div>
@@ -918,39 +994,41 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
 
             {/* Batch Scan Session Log */}
             {scanMode === "home_batch" && batchLogs.length > 0 && (
-              <div className="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
-                <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
-                  <p className="text-xs font-semibold text-slate-300">
-                    Session Scan Log ({batchLogs.length})
+              <div className="game-card rounded-3xl overflow-hidden">
+                <div className="px-4 py-3 bg-[#ffd43b] border-b-[3px] border-slate-900 flex items-center justify-between">
+                  <p className="text-xs font-black uppercase text-slate-900">
+                    Quest Scan Log ({batchLogs.length})
                   </p>
                   <button
                     type="button"
                     onClick={() => setBatchLogs([])}
-                    className="text-[11px] text-slate-400 hover:text-slate-200 cursor-pointer"
+                    className="text-xs font-black text-slate-900 underline cursor-pointer"
                   >
                     Clear
                   </button>
                 </div>
-                <div className="divide-y divide-slate-800/80 max-h-60 overflow-y-auto">
+                <div className="divide-y-2 divide-slate-200 max-h-60 overflow-y-auto bg-white">
                   {batchLogs.map((log) => (
                     <div
                       key={log.id}
                       className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs"
                     >
                       <div className="min-w-0">
-                        <p className="font-medium text-slate-200 truncate">
+                        <p className="font-black text-slate-900 truncate">
                           {log.title}
                         </p>
-                        <p className="text-[11px] text-slate-500">{log.isbn}</p>
+                        <p className="text-[11px] font-mono font-bold text-slate-500">
+                          {log.isbn}
+                        </p>
                       </div>
                       {log.outcome === "saved" && (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[11px] font-medium shrink-0">
-                          Saved
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#4ade80] text-slate-900 text-[11px] font-black game-pill shrink-0">
+                          1-UP Saved!
                         </span>
                       )}
                       {log.outcome === "duplicate" && (
-                        <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 text-[11px] font-medium shrink-0">
-                          Duplicate (Skipped)
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#e60012] text-white text-[11px] font-black game-pill shrink-0">
+                          Already Own
                         </span>
                       )}
                       {log.outcome === "not_found" && (
@@ -967,7 +1045,7 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                             });
                             setIsEditingModal(false);
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-[11px] font-semibold shrink-0 cursor-pointer"
+                          className="px-2.5 py-1 rounded-xl bg-[#ffd43b] text-slate-900 text-[11px] font-black game-btn shrink-0 cursor-pointer"
                         >
                           Add Manually
                         </button>
@@ -985,20 +1063,20 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row gap-2.5">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-slate-600 absolute left-3.5 top-1/2 -translate-y-1/2 stroke-[2.5]" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search title, author, ISBN, or shelf location..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-500"
+                  placeholder="Search book title, author, ISBN, or shelf..."
+                  className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border-[3px] border-slate-900 shadow-[0_4px_0_#1e293b] text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-[#fffbeb]"
                 />
               </div>
               <div className="flex gap-2">
                 <select
                   value={locationFilter}
                   onChange={(e) => setLocationFilter(e.target.value)}
-                  className="px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-sky-500"
+                  className="px-3 py-2.5 rounded-2xl bg-white border-[3px] border-slate-900 shadow-[0_4px_0_#1e293b] text-xs font-black text-slate-900 focus:outline-none"
                 >
                   <option value="all">All Shelves</option>
                   {existingLocations.map((loc) => (
@@ -1013,31 +1091,31 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                     setModalBook({ location: defaultShelf, status: "unread" });
                     setIsEditingModal(false);
                   }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#22c55e] text-white text-xs font-black game-btn shrink-0 cursor-pointer"
                 >
-                  <Plus className="w-4 h-4" />
-                  Manual
+                  <Plus className="w-4 h-4 stroke-[3]" />
+                  Add Book
                 </button>
               </div>
             </div>
 
-            {/* Status filter chips */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {/* Status filter pills */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
               {[
-                { id: "all", label: `All (${ownedBooks.length})` },
-                { id: "unread", label: `Unread (${stats.unread})` },
-                { id: "reading", label: `Reading (${stats.reading})` },
-                { id: "finished", label: `Finished (${stats.finished})` },
-                { id: "loaned", label: `Loaned (${stats.loaned})` },
+                { id: "all", label: `All (${ownedBooks.length})`, color: "bg-[#ffd43b]" },
+                { id: "unread", label: `To Read (${stats.unread})`, color: "bg-[#38bdf8]" },
+                { id: "reading", label: `Reading (${stats.reading})`, color: "bg-[#fb923c]" },
+                { id: "finished", label: `Finished! (${stats.finished})`, color: "bg-[#4ade80]" },
+                { id: "loaned", label: `Lent Out (${stats.loaned})`, color: "bg-[#ff94c2]" },
               ].map((chip) => (
                 <button
                   key={chip.id}
                   type="button"
                   onClick={() => setStatusFilter(chip.id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition cursor-pointer border ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-black whitespace-nowrap transition cursor-pointer game-pill ${
                     statusFilter === chip.id
-                      ? "bg-sky-500 text-slate-950 border-sky-400 font-semibold"
-                      : "bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200"
+                      ? `${chip.color} text-slate-900`
+                      : "bg-white text-slate-700 hover:bg-slate-100"
                   }`}
                 >
                   {chip.label}
@@ -1047,17 +1125,19 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
 
             {/* Books Grid */}
             {filteredLibrary.length === 0 ? (
-              <div className="py-16 text-center rounded-2xl border border-dashed border-slate-800 bg-slate-900/40">
-                <BookOpen className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-                <p className="text-sm font-medium text-slate-300">
-                  No books found
+              <div className="game-card rounded-3xl py-14 px-6 text-center">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-[#e0f2fe] border-[3px] border-slate-900 flex items-center justify-center mb-3 text-[#00a3ff]">
+                  <BookOpen className="w-8 h-8 stroke-[2.5]" />
+                </div>
+                <p className="text-base font-black text-slate-900">
+                  No books here yet!
                 </p>
-                <p className="text-xs text-slate-500 mt-1">
-                  Scan an ISBN barcode or add a book manually to get started.
+                <p className="text-xs font-bold text-slate-600 mt-1">
+                  Tap &quot;Scan!&quot; to scan a barcode or press &quot;+ Add Book&quot; to start your collection!
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {filteredLibrary.map((book) => (
                   <button
                     key={book.id}
@@ -1066,43 +1146,43 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                       setModalBook(book);
                       setIsEditingModal(true);
                     }}
-                    className="text-left p-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800/80 border border-slate-800 transition flex gap-3.5 cursor-pointer"
+                    className="text-left p-3.5 rounded-3xl game-card hover:-translate-y-0.5 active:translate-y-0.5 transition flex gap-3.5 cursor-pointer"
                   >
                     <BookCover url={book.coverUrl} title={book.title} small />
                     <div className="flex-1 min-w-0 flex flex-col justify-between">
                       <div>
-                        <h3 className="text-sm font-semibold text-slate-100 line-clamp-2 leading-snug">
+                        <h3 className="text-sm font-black text-slate-900 line-clamp-2 leading-snug">
                           {book.title}
                         </h3>
-                        <p className="text-xs text-slate-400 truncate mt-0.5">
+                        <p className="text-xs font-bold text-slate-600 truncate mt-0.5">
                           {book.authors.join(", ") || "Unknown author"}
                         </p>
                         {book.isbn13 && (
-                          <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                          <p className="text-[11px] text-slate-400 font-mono font-bold mt-0.5">
                             {book.isbn13}
                           </p>
                         )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-950 text-sky-300 border border-slate-800">
-                          <MapPin className="w-2.5 h-2.5" />
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-[#f0f9ff] text-slate-900 border border-slate-900">
+                          <MapPin className="w-2.5 h-2.5 text-[#00a3ff]" />
                           {book.location}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-medium border ${
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-black border border-slate-900 ${
                             STATUS_COLORS[book.status]
                           }`}
                         >
                           {STATUS_LABELS[book.status]}
                         </span>
                         {book.quantity > 1 && (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-800 text-slate-200">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#ffd43b] text-slate-900 border border-slate-900">
                             ×{book.quantity}
                           </span>
                         )}
                         {book.loanedTo && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-[#fef08a] text-slate-900 border border-slate-900">
                             <UserCheck className="w-2.5 h-2.5" />
                             {book.loanedTo}
                           </span>
@@ -1119,13 +1199,14 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
         {/* ================= WISHLIST TAB ================= */}
         {activeTab === "wishlist" && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="game-card rounded-3xl p-4 bg-[#ff94c2] flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-slate-100">
-                  Wishlist ({wishlistBooks.length})
+                <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <Star className="w-5 h-5 fill-[#ffd43b] text-slate-900 stroke-[2.5]" />
+                  My Star Wish List ({wishlistBooks.length})
                 </h2>
-                <p className="text-xs text-slate-400">
-                  Books scanned at bookstores to consider buying later.
+                <p className="text-xs font-bold text-slate-900/80">
+                  Cool books spotted at the store to wish for later!
                 </p>
               </div>
               <button
@@ -1134,42 +1215,43 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                   setModalBook({ location: defaultShelf, status: "wishlist" });
                   setIsEditingModal(false);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pink-500/20 hover:bg-pink-500/30 text-pink-200 border border-pink-500/30 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#ffd43b] text-slate-900 text-xs font-black game-btn shrink-0 cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
-                Add
+                <Plus className="w-4 h-4 stroke-[3]" />
+                Add Wish
               </button>
             </div>
 
             {wishlistBooks.length === 0 ? (
-              <div className="py-16 text-center rounded-2xl border border-dashed border-slate-800 bg-slate-900/40">
-                <Heart className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-                <p className="text-sm font-medium text-slate-300">
-                  Your wishlist is empty
+              <div className="game-card rounded-3xl py-14 px-6 text-center">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-[#fce7f3] border-[3px] border-slate-900 flex items-center justify-center mb-3 text-[#ec4899]">
+                  <Heart className="w-8 h-8 stroke-[2.5]" />
+                </div>
+                <p className="text-base font-black text-slate-900">
+                  Your Wish List is empty!
                 </p>
-                <p className="text-xs text-slate-500 mt-1">
-                  Scan a book at a store and tap &quot;Save to Wishlist&quot; if you
-                  want to buy it later.
+                <p className="text-xs font-bold text-slate-600 mt-1">
+                  Scan a book at the bookstore and tap &quot;Add to Wish List&quot; to save it for your birthday or next visit!
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {wishlistBooks.map((book) => (
                   <div
                     key={book.id}
-                    className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 flex gap-3.5"
+                    className="p-3.5 rounded-3xl game-card flex gap-3.5"
                   >
                     <BookCover url={book.coverUrl} title={book.title} small />
                     <div className="flex-1 min-w-0 flex flex-col justify-between gap-2">
                       <div>
-                        <h3 className="text-sm font-semibold text-slate-100 line-clamp-2">
+                        <h3 className="text-sm font-black text-slate-900 line-clamp-2">
                           {book.title}
                         </h3>
-                        <p className="text-xs text-slate-400 truncate">
+                        <p className="text-xs font-bold text-slate-600 truncate">
                           {book.authors.join(", ")}
                         </p>
                         {book.notes && (
-                          <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">
+                          <p className="text-[11px] font-bold text-slate-500 mt-1 line-clamp-1">
                             Note: {book.notes}
                           </p>
                         )}
@@ -1178,9 +1260,9 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                         <button
                           type="button"
                           onClick={() => handleMoveWishlistToCollection(book)}
-                          className="flex-1 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-semibold cursor-pointer"
+                          className="flex-1 px-3 py-1.5 rounded-xl bg-[#22c55e] text-white text-[11px] font-black game-btn cursor-pointer"
                         >
-                          Bought → Library
+                          Got It! → My Books
                         </button>
                         <button
                           type="button"
@@ -1188,7 +1270,7 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                             setModalBook(book);
                             setIsEditingModal(true);
                           }}
-                          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] cursor-pointer"
+                          className="px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-900 text-[11px] font-black game-btn cursor-pointer"
                         >
                           Edit
                         </button>
@@ -1201,74 +1283,141 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
           </div>
         )}
 
-        {/* ================= STATS & SETTINGS TAB ================= */}
+        {/* ================= TROPHIES & SETTINGS TAB ================= */}
         {activeTab === "settings" && (
           <div className="space-y-5">
+            {/* Reader Level Banner */}
+            <div className="game-card rounded-3xl p-5 bg-gradient-to-r from-[#ffd43b] to-[#fde047]">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-14 h-14 rounded-2xl bg-white border-[3px] border-slate-900 shadow-[0_3px_0_#1e293b] flex items-center justify-center text-[#e60012]">
+                    <Crown className="w-8 h-8 stroke-[2.5]" />
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-black uppercase tracking-wider text-slate-800">
+                      Reader Rank • Level {readerLevel.level}
+                    </p>
+                    <h2 className="text-xl font-black text-slate-900">
+                      {readerLevel.title}
+                    </h2>
+                  </div>
+                </div>
+                <div className="px-3 py-1.5 rounded-2xl bg-white border-2 border-slate-900 text-xs font-black text-slate-900">
+                  {readerLevel.xp} XP
+                </div>
+              </div>
+              <div className="mt-4">
+                <div className="flex justify-between text-[11px] font-black text-slate-800 mb-1">
+                  <span>Next Level Progress</span>
+                  <span>{readerLevel.pct}%</span>
+                </div>
+                <div className="w-full h-4 rounded-full bg-white border-2 border-slate-900 overflow-hidden p-0.5">
+                  <div
+                    className="h-full rounded-full bg-[#22c55e] transition-all duration-300"
+                    style={{ width: `${Math.max(8, readerLevel.pct)}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Stats Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <StatCard label="Unique Titles" value={stats.totalTitles} accent="text-sky-400" />
-              <StatCard label="Total Copies" value={stats.totalCopies} accent="text-indigo-400" />
-              <StatCard label="Finished" value={stats.finished} accent="text-emerald-400" />
-              <StatCard label="Reading" value={stats.reading} accent="text-cyan-400" />
-              <StatCard label="Loaned Out" value={stats.loaned} accent="text-amber-400" />
-              <StatCard label="Wishlist" value={stats.wishlist} accent="text-pink-400" />
+              <StatCard label="My Books" value={stats.totalTitles} bg="bg-[#38bdf8]" />
+              <StatCard label="Total Copies" value={stats.totalCopies} bg="bg-[#a78bfa]" />
+              <StatCard label="Finished!" value={stats.finished} bg="bg-[#4ade80]" />
+              <StatCard label="Reading Now" value={stats.reading} bg="bg-[#ffd43b]" />
+              <StatCard label="Lent Out" value={stats.loaned} bg="bg-[#fb923c]" />
+              <StatCard label="Wish List" value={stats.wishlist} bg="bg-[#ff94c2]" />
+            </div>
+
+            {/* Trophy Badges */}
+            <div className="game-card rounded-3xl p-5 space-y-3">
+              <h3 className="text-sm font-black uppercase tracking-wide text-slate-900 flex items-center gap-2">
+                <Trophy className="w-5 h-5 text-[#f59e0b] stroke-[2.5]" />
+                Trophy Badges
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {achievements.map((badge) => (
+                  <div
+                    key={badge.id}
+                    className={`p-3 rounded-2xl border-2 border-slate-900 text-center transition ${
+                      badge.unlocked
+                        ? `${badge.color} shadow-[0_3px_0_#1e293b]`
+                        : "bg-slate-100 opacity-60"
+                    }`}
+                  >
+                    <div className="w-9 h-9 mx-auto rounded-xl bg-white border-2 border-slate-900 flex items-center justify-center mb-1.5">
+                      {badge.unlocked ? (
+                        <Award className="w-5 h-5 text-slate-900 stroke-[2.5]" />
+                      ) : (
+                        <Lock className="w-4 h-4 text-slate-500 stroke-[2.5]" />
+                      )}
+                    </div>
+                    <p className="text-xs font-black text-slate-900">
+                      {badge.name}
+                    </p>
+                    <p className="text-[10px] font-bold text-slate-800 mt-0.5">
+                      {badge.desc}
+                    </p>
+                  </div>
+                ))}
+              </div>
             </div>
 
             {/* PWA Install */}
             {installPrompt && (
-              <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-between gap-4">
+              <div className="game-card rounded-3xl p-4 bg-[#e0f2fe] flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-sm font-bold text-sky-200">
-                    Install BookTracker as an App (PWA)
+                  <p className="text-sm font-black text-slate-900">
+                    Install BookTracker App!
                   </p>
-                  <p className="text-xs text-sky-300/80">
-                    Launch directly from your home screen and check duplicates offline.
+                  <p className="text-xs font-bold text-slate-700">
+                    Add to your home screen like a real Nintendo game app!
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={handleInstallPwa}
-                  className="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold shrink-0 cursor-pointer"
+                  className="px-4 py-2 rounded-2xl bg-[#00a3ff] text-white text-xs font-black game-btn shrink-0 cursor-pointer"
                 >
-                  Install
+                  Install!
                 </button>
               </div>
             )}
 
             {/* Firebase Connection Status */}
-            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
+            <div className="game-card rounded-3xl p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-100">
-                  Database Status
+                <h3 className="text-sm font-black text-slate-900">
+                  Cloud Save Status
                 </h3>
                 <span
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-black game-pill ${
                     storageSource === "firebase"
-                      ? "bg-emerald-500/15 text-emerald-300"
-                      : "bg-amber-500/15 text-amber-300"
+                      ? "bg-[#4ade80] text-slate-900"
+                      : "bg-[#ffd43b] text-slate-900"
                   }`}
                 >
                   {storageSource === "firebase"
-                    ? "Firebase Firestore Active"
+                    ? "Firebase Cloud Active"
                     : "Local Mode (IndexedDB)"}
                 </span>
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs font-bold text-slate-600 leading-relaxed">
                 {storageSource === "firebase"
-                  ? "Your book library is synced in real time with Firebase Firestore and cached locally on this device for instant offline duplicate checks at bookstores."
-                  : "The app is currently storing data locally in your browser (IndexedDB). To enable Firebase Cloud Sync, copy .env.local.example to .env.local and add your Firebase project keys."}
+                  ? "Your books are saved in Firebase Cloud and cached on this device so you can check for duplicates even without internet!"
+                  : "Saving books locally on this device (IndexedDB). Configure Firebase in .env.local for Cloud Save."}
               </p>
               {userEmail && (
-                <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-xs">
-                  <span className="text-slate-400">
-                    Signed in as:{" "}
-                    <strong className="text-slate-200">{userEmail}</strong>
+                <div className="pt-2 border-t-2 border-slate-200 flex items-center justify-between text-xs">
+                  <span className="font-bold text-slate-600">
+                    Player: <strong className="text-slate-900">{userEmail}</strong>
                   </span>
                   {onSignOut && (
                     <button
                       type="button"
                       onClick={onSignOut}
-                      className="text-rose-400 hover:text-rose-300 font-semibold cursor-pointer"
+                      className="text-[#e60012] font-black hover:underline cursor-pointer"
                     >
                       Sign Out
                     </button>
@@ -1278,32 +1427,32 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
             </div>
 
             {/* Backup & Export */}
-            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 space-y-3">
-              <h3 className="text-sm font-bold text-slate-100">
-                Export & Backup Data
+            <div className="game-card rounded-3xl p-4 space-y-3">
+              <h3 className="text-sm font-black text-slate-900">
+                Save Slot &amp; Backup
               </h3>
               <div className="flex flex-wrap gap-2.5">
                 <button
                   type="button"
                   onClick={() => exportBooksToCsv(books)}
                   disabled={books.length === 0}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold cursor-pointer disabled:opacity-40"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#4ade80] text-slate-900 text-xs font-black game-btn cursor-pointer disabled:opacity-40"
                 >
-                  <Download className="w-4 h-4 text-emerald-400" />
-                  Export CSV (Excel)
+                  <Download className="w-4 h-4 stroke-[2.5]" />
+                  Export CSV
                 </button>
                 <button
                   type="button"
                   onClick={() => exportBooksToJson(books)}
                   disabled={books.length === 0}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold cursor-pointer disabled:opacity-40"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#38bdf8] text-slate-900 text-xs font-black game-btn cursor-pointer disabled:opacity-40"
                 >
-                  <Download className="w-4 h-4 text-sky-400" />
+                  <Download className="w-4 h-4 stroke-[2.5]" />
                   Backup JSON
                 </button>
-                <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold cursor-pointer">
-                  <Upload className="w-4 h-4 text-amber-400" />
-                  Import JSON
+                <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#ffd43b] text-slate-900 text-xs font-black game-btn cursor-pointer">
+                  <Upload className="w-4 h-4 stroke-[2.5]" />
+                  Load JSON
                   <input
                     type="file"
                     accept="application/json"
@@ -1317,17 +1466,10 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
         )}
       </main>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-2 py-2">
-        <div className="grid grid-cols-4 gap-1">
-          {(
-            [
-              { id: "scan", label: "Scan", icon: Barcode },
-              { id: "library", label: "Library", icon: Library },
-              { id: "wishlist", label: "Wishlist", icon: Heart },
-              { id: "settings", label: "Stats", icon: Settings },
-            ] as const
-          ).map((item) => {
+      {/* Mobile Bottom Dock (Nintendo Arcade Style) */}
+      <nav className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t-[3px] border-slate-900 px-2 py-2 shadow-[0_-4px_0_rgba(30,41,59,0.12)]">
+        <div className="grid grid-cols-4 gap-1.5">
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
             return (
@@ -1335,13 +1477,13 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-medium transition cursor-pointer ${
+                className={`flex flex-col items-center justify-center py-2 rounded-2xl text-[11px] font-black transition cursor-pointer ${
                   active
-                    ? "text-sky-400 bg-sky-500/10"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? `${item.activeBg} border-2 border-slate-900 shadow-[0_2px_0_#1e293b] -translate-y-0.5`
+                    : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
-                <Icon className="w-5 h-5 mb-0.5" />
+                <Icon className="w-5 h-5 mb-0.5 stroke-[2.5]" />
                 {item.label}
               </button>
             );
@@ -1359,13 +1501,13 @@ export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
             await saveBook(book);
             showToast(
               isEditingModal
-                ? `Updated "${book.title}".`
-                : `Saved "${book.title}"!`
+                ? `Updated "${book.title}"!`
+                : `1-UP! Saved "${book.title}"!`
             );
           }}
           onDelete={async (id) => {
             await removeBook(id);
-            showToast("Book deleted.");
+            showToast("Book removed from shelf.");
           }}
           onClose={() => setModalBook(null)}
         />
@@ -1387,7 +1529,7 @@ function BookCover({
     <div
       className={`${
         small ? "w-16 h-24" : "w-20 h-28"
-      } rounded-xl bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0`}
+      } rounded-2xl bg-[#e0f2fe] border-2 border-slate-900 shadow-[0_3px_0_#1e293b] overflow-hidden flex items-center justify-center shrink-0`}
     >
       {url ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -1398,7 +1540,7 @@ function BookCover({
           loading="lazy"
         />
       ) : (
-        <BookOpen className="w-6 h-6 text-slate-500" />
+        <BookOpen className="w-6 h-6 text-[#00a3ff] stroke-[2.5]" />
       )}
     </div>
   );
@@ -1407,16 +1549,16 @@ function BookCover({
 function StatCard({
   label,
   value,
-  accent,
+  bg,
 }: {
   label: string;
   value: number;
-  accent: string;
+  bg: string;
 }) {
   return (
-    <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800">
-      <p className="text-xs text-slate-400">{label}</p>
-      <p className={`text-2xl font-bold mt-1 ${accent}`}>{value}</p>
+    <div className={`p-4 rounded-3xl ${bg} border-[3px] border-slate-900 shadow-[0_4px_0_#1e293b]`}>
+      <p className="text-xs font-black uppercase text-slate-900/80">{label}</p>
+      <p className="text-3xl font-black mt-1 text-slate-900">{value}</p>
     </div>
   );
 }

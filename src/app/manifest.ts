@@ -2,14 +2,14 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "BookTracker — ISBN Scanner & Book Catalog",
+    name: "BookTracker — Super Book Scanner & Library",
     short_name: "BookTracker",
     description:
-      "Scan book ISBN barcodes, detect duplicates before buying, and manage your home library.",
+      "Scan book ISBN barcodes, spot duplicates before buying, and level up your home library!",
     start_url: "/",
     display: "standalone",
-    background_color: "#0f172a",
-    theme_color: "#0f172a",
+    background_color: "#dff4ff",
+    theme_color: "#e60012",
     orientation: "portrait",
     icons: [
       {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { X, Trash2, Upload, BookOpen } from "lucide-react";
+import { X, Trash2, Upload, BookOpen, Save } from "lucide-react";
 import type { Book, BookStatus } from "@/types/book";
 import { normalizeIsbnPair } from "@/lib/isbn";
 
@@ -125,7 +125,7 @@ export function BookFormModal({
 
   const handleDelete = async () => {
     if (!initialBook?.id || !onDelete) return;
-    if (!window.confirm(`Delete "${title}" from your library?`)) return;
+    if (!window.confirm(`Remove "${title}" from your books?`)) return;
     setSaving(true);
     try {
       await onDelete(initialBook.id);
@@ -135,26 +135,29 @@ export function BookFormModal({
     }
   };
 
+  const inputClass =
+    "w-full px-3.5 py-2.5 rounded-2xl bg-[#f0f9ff] border-2 border-slate-900 text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#00a3ff]";
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
-      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 bg-slate-900/95 backdrop-blur border-b border-slate-800">
-          <h2 className="text-base font-bold text-slate-100">
-            {isEditing ? "Edit Book Details" : "Add Book Manually"}
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/65 backdrop-blur-xs p-0 sm:p-4">
+      <div className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-[2rem] sm:rounded-3xl bg-white border-[3px] border-slate-900 shadow-[0_8px_0_#1e293b]">
+        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 bg-[#ffd43b] border-b-[3px] border-slate-900">
+          <h2 className="text-base font-black text-slate-900">
+            {isEditing ? "Edit Book Card" : "Add a New Book!"}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition cursor-pointer"
+            className="p-1.5 rounded-xl bg-white border-2 border-slate-900 text-slate-900 hover:bg-rose-100 transition cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4 stroke-[2.5]" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {/* Cover preview + camera upload */}
           <div className="flex items-center gap-4">
-            <div className="w-20 h-28 rounded-xl bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center shrink-0">
+            <div className="w-20 h-28 rounded-2xl bg-[#e0f2fe] border-2 border-slate-900 shadow-[0_3px_0_#1e293b] overflow-hidden flex items-center justify-center shrink-0">
               {coverUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -163,13 +166,13 @@ export function BookFormModal({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <BookOpen className="w-7 h-7 text-slate-500" />
+                <BookOpen className="w-7 h-7 text-[#00a3ff]" />
               )}
             </div>
             <div className="flex-1 space-y-2">
-              <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 cursor-pointer transition">
-                <Upload className="w-3.5 h-3.5" />
-                Capture / Upload Cover
+              <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#00a3ff] text-white text-xs font-black game-btn cursor-pointer">
+                <Upload className="w-3.5 h-3.5 stroke-[2.5]" />
+                Take / Pick Cover Photo
                 <input
                   type="file"
                   accept="image/*"
@@ -182,44 +185,44 @@ export function BookFormModal({
                 type="url"
                 value={coverUrl.startsWith("data:") ? "" : coverUrl}
                 onChange={(e) => setCoverUrl(e.target.value)}
-                placeholder="Or paste cover image URL..."
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-sky-500"
+                placeholder="Or paste cover picture link..."
+                className="w-full px-3 py-2 rounded-xl bg-[#f0f9ff] border-2 border-slate-900 text-xs font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
-                ISBN (10 or 13 digits)
+              <label className="block text-xs font-black uppercase text-slate-700 mb-1">
+                ISBN Number
               </label>
               <input
                 type="text"
                 value={isbn}
                 onChange={(e) => setIsbn(e.target.value)}
                 placeholder="9780735211292"
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
-                Status
+              <label className="block text-xs font-black uppercase text-slate-700 mb-1">
+                Reading Status
               </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as BookStatus)}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+                className={inputClass}
               >
-                <option value="unread">Unread</option>
-                <option value="reading">Reading</option>
-                <option value="finished">Finished</option>
-                <option value="wishlist">Wishlist (To Buy)</option>
+                <option value="unread">To Read</option>
+                <option value="reading">Reading Now</option>
+                <option value="finished">Finished!</option>
+                <option value="wishlist">Wish List</option>
               </select>
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1">
+            <label className="block text-xs font-black uppercase text-slate-700 mb-1">
               Book Title *
             </label>
             <input
@@ -227,36 +230,36 @@ export function BookFormModal({
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Atomic Habits"
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+              placeholder="e.g. Dog Man or Harry Potter"
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1">
-              Author(s) (comma-separated if multiple)
+            <label className="block text-xs font-black uppercase text-slate-700 mb-1">
+              Author(s)
             </label>
             <input
               type="text"
               value={authors}
               onChange={(e) => setAuthors(e.target.value)}
-              placeholder="e.g. James Clear"
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+              placeholder="e.g. Dav Pilkey"
+              className={inputClass}
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
-                Shelf / Room Location
+              <label className="block text-xs font-black uppercase text-slate-700 mb-1">
+                Where Is It Kept?
               </label>
               <input
                 type="text"
                 list="shelf-locations"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                placeholder="Living Room Shelf"
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+                placeholder="Bedroom Shelf"
+                className={inputClass}
               />
               <datalist id="shelf-locations">
                 {existingLocations.map((loc) => (
@@ -265,22 +268,22 @@ export function BookFormModal({
               </datalist>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
-                Copies
+              <label className="block text-xs font-black uppercase text-slate-700 mb-1">
+                How Many Copies?
               </label>
               <input
                 type="number"
                 min={1}
                 value={quantity}
                 onChange={(e) => setQuantity(Number(e.target.value))}
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+                className={inputClass}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-slate-400 mb-1">
+              <label className="block text-xs font-black uppercase text-slate-700 mb-1">
                 Publisher
               </label>
               <input
@@ -288,39 +291,39 @@ export function BookFormModal({
                 value={publisher}
                 onChange={(e) => setPublisher(e.target.value)}
                 placeholder="Publisher"
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
-                Year / Date
+              <label className="block text-xs font-black uppercase text-slate-700 mb-1">
+                Year
               </label>
               <input
                 type="text"
                 value={publishedDate}
                 onChange={(e) => setPublishedDate(e.target.value)}
-                placeholder="2024"
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+                placeholder="2025"
+                className={inputClass}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
-                Page Count
+              <label className="block text-xs font-black uppercase text-slate-700 mb-1">
+                Pages
               </label>
               <input
                 type="number"
                 min={1}
                 value={pageCount}
                 onChange={(e) => setPageCount(e.target.value)}
-                placeholder="320"
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+                placeholder="240"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-400 mb-1">
+              <label className="block text-xs font-black uppercase text-slate-700 mb-1">
                 Language
               </label>
               <input
@@ -328,43 +331,43 @@ export function BookFormModal({
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
                 placeholder="en / ms"
-                className="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+                className={inputClass}
               />
             </div>
           </div>
 
           {/* Loan Tracker */}
-          <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-2.5">
-            <p className="text-xs font-semibold text-slate-300">
-              Loan Tracker (Optional)
+          <div className="p-3.5 rounded-2xl bg-[#fef9c3] border-2 border-slate-900 space-y-2.5">
+            <p className="text-xs font-black uppercase text-slate-800">
+              Lent to a Friend? (Optional)
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               <input
                 type="text"
                 value={loanedTo}
                 onChange={(e) => setLoanedTo(e.target.value)}
-                placeholder="Borrower name..."
-                className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                placeholder="Friend's name..."
+                className="w-full px-3 py-2 rounded-xl bg-white border-2 border-slate-900 text-xs font-bold text-slate-900 focus:outline-none"
               />
               <input
                 type="date"
                 value={loanedDate}
                 onChange={(e) => setLoanedDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+                className="w-full px-3 py-2 rounded-xl bg-white border-2 border-slate-900 text-xs font-bold text-slate-900 focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1">
-              Notes / Store Price
+            <label className="block text-xs font-black uppercase text-slate-700 mb-1">
+              Fun Notes / Store Price
             </label>
             <textarea
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Personal notes, bookstore price, edition details..."
-              className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 focus:outline-none focus:border-sky-500"
+              placeholder="Favorite part, bookstore price, or gift note..."
+              className={inputClass}
             />
           </div>
 
@@ -374,9 +377,9 @@ export function BookFormModal({
                 type="button"
                 onClick={handleDelete}
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 text-sm font-medium transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#e60012] text-white text-xs font-black game-btn cursor-pointer"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-4 h-4 stroke-[2.5]" />
                 Delete
               </button>
             ) : (
@@ -387,16 +390,17 @@ export function BookFormModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition cursor-pointer"
+                className="px-4 py-2.5 rounded-2xl bg-slate-200 text-slate-900 text-xs font-black game-btn cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving || !title.trim()}
-                className="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-semibold transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-2xl bg-[#22c55e] text-white text-sm font-black game-btn cursor-pointer disabled:opacity-50"
               >
-                {saving ? "Saving..." : "Save"}
+                <Save className="w-4 h-4 stroke-[2.5]" />
+                {saving ? "Saving..." : "Save Book!"}
               </button>
             </div>
           </div>

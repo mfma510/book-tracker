@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, CameraOff, Flashlight, RefreshCw } from "lucide-react";
+import { Camera, CameraOff, Flashlight, RefreshCw, ScanBarcode } from "lucide-react";
 import { cleanIsbn } from "@/lib/isbn";
 
 interface BarcodeScannerProps {
@@ -98,7 +98,6 @@ export function BarcodeScanner({ onDetected, paused = false }: BarcodeScannerPro
 
       setIsScanning(true);
 
-      // Check torch capability
       try {
         const capabilities = scanner.getRunningTrackCameraCapabilities();
         if (capabilities.torchFeature().isSupported()) {
@@ -111,11 +110,11 @@ export function BarcodeScanner({ onDetected, paused = false }: BarcodeScannerPro
       const message =
         err instanceof Error ? err.message : "Failed to open camera.";
       if (message.toLowerCase().includes("permission") || message.toLowerCase().includes("notallowed")) {
-        setError("Camera access was denied. Please allow camera permissions in your browser settings.");
+        setError("Camera permission was blocked! Allow camera access in your browser settings to scan.");
       } else if (message.toLowerCase().includes("notfound")) {
-        setError("No camera was found on this device. Use the manual ISBN input below.");
+        setError("No camera found on this device. You can still type the ISBN number below!");
       } else {
-        setError(`Unable to start camera (${message}). Make sure the app is opened over HTTPS or localhost.`);
+        setError(`Could not start camera (${message}). Make sure the app is opened over HTTPS.`);
       }
       await stopScanner();
     } finally {
@@ -144,36 +143,49 @@ export function BarcodeScanner({ onDetected, paused = false }: BarcodeScannerPro
   }, []);
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/80 overflow-hidden shadow-lg">
-      <div className="relative bg-slate-950 min-h-[240px] flex items-center justify-center">
+    <div className="game-card rounded-3xl overflow-hidden">
+      {/* Handheld Console Top Bar */}
+      <div className="bg-[#00a3ff] px-4 py-2.5 border-b-[3px] border-slate-900 flex items-center justify-between">
+        <div className="flex items-center gap-2 text-white font-black text-xs uppercase tracking-wider">
+          <ScanBarcode className="w-4 h-4 stroke-[2.5]" />
+          <span>Book Scanner Cam</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#ffd43b] border border-slate-900" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#22c55e] border border-slate-900" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#e60012] border border-slate-900" />
+        </div>
+      </div>
+
+      <div className="relative bg-slate-900 min-h-[240px] flex items-center justify-center">
         <div id={containerId} className="w-full" />
 
         {!isScanning && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950/90">
-            <div className="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center mb-3 text-sky-400">
-              <Camera className="w-7 h-7" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#1e293b] to-[#0f172a]">
+            <div className="w-16 h-16 rounded-2xl bg-[#ffd43b] border-[3px] border-slate-900 shadow-[0_4px_0_#000] flex items-center justify-center mb-3 text-slate-900 animate-game-float">
+              <Camera className="w-8 h-8 stroke-[2.5]" />
             </div>
-            <p className="text-sm font-medium text-slate-200 mb-1">
-              ISBN Barcode Scanner
+            <p className="text-base font-black text-white mb-1">
+              Ready to Scan a Book?
             </p>
-            <p className="text-xs text-slate-400 mb-4 max-w-xs">
-              Point your rear camera at the ISBN-13 barcode on the back of the book.
+            <p className="text-xs font-bold text-sky-200 mb-4 max-w-xs">
+              Point your camera at the barcode on the back of the book!
             </p>
             <button
               type="button"
               onClick={startScanner}
               disabled={isStarting}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.98] text-slate-950 font-semibold text-sm transition cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-[#ffd43b] text-slate-900 font-black text-sm game-btn cursor-pointer disabled:opacity-60"
             >
               {isStarting ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <RefreshCw className="w-4 h-4 animate-spin stroke-[2.5]" />
                   Opening Camera...
                 </>
               ) : (
                 <>
-                  <Camera className="w-4 h-4" />
-                  Start Camera Scan
+                  <Camera className="w-5 h-5 stroke-[2.5]" />
+                  Turn On Scanner!
                 </>
               )}
             </button>
@@ -186,22 +198,22 @@ export function BarcodeScanner({ onDetected, paused = false }: BarcodeScannerPro
               <button
                 type="button"
                 onClick={toggleTorch}
-                className={`p-2.5 rounded-xl backdrop-blur-md border transition cursor-pointer ${
+                className={`p-2.5 rounded-xl game-btn cursor-pointer ${
                   torchOn
-                    ? "bg-amber-400 text-slate-950 border-amber-300"
-                    : "bg-slate-900/80 text-slate-200 border-slate-700 hover:bg-slate-800"
+                    ? "bg-[#ffd43b] text-slate-900"
+                    : "bg-white text-slate-900"
                 }`}
                 title="Flashlight"
               >
-                <Flashlight className="w-4 h-4" />
+                <Flashlight className="w-4 h-4 stroke-[2.5]" />
               </button>
             )}
             <button
               type="button"
               onClick={stopScanner}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/90 hover:bg-rose-500 text-white text-xs font-semibold backdrop-blur-md transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#e60012] text-white text-xs font-black game-btn cursor-pointer"
             >
-              <CameraOff className="w-3.5 h-3.5" />
+              <CameraOff className="w-3.5 h-3.5 stroke-[2.5]" />
               Stop
             </button>
           </div>
@@ -209,7 +221,7 @@ export function BarcodeScanner({ onDetected, paused = false }: BarcodeScannerPro
       </div>
 
       {error && (
-        <div className="px-4 py-3 bg-rose-500/10 border-t border-rose-500/20 text-xs text-rose-300">
+        <div className="px-4 py-3 bg-rose-100 border-t-[3px] border-slate-900 text-xs font-extrabold text-rose-700">
           {error}
         </div>
       )}

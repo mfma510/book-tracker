@@ -7,7 +7,7 @@ import {
   signOut,
   type User,
 } from "firebase/auth";
-import { BookMarked, Loader2, Lock, Mail } from "lucide-react";
+import { Gamepad2, KeyRound, Loader2, Mail, Sparkles, Star } from "lucide-react";
 import {
   getFirebaseAuth,
   isEmailAllowed,
@@ -35,7 +35,7 @@ export function AuthGate() {
           await signOut(auth);
           setUser(null);
           setError(
-            "Access denied. This email is not authorized to access BookTracker."
+            "Oops! This email is not on the secret player list for BookTracker."
           );
           setChecking(false);
           return;
@@ -71,7 +71,7 @@ export function AuthGate() {
       if (!isEmailAllowed(cred.user.email)) {
         await signOut(auth);
         setError(
-          "Access denied. This email is not authorized to access BookTracker."
+          "Oops! This email is not on the secret player list for BookTracker."
         );
         return;
       }
@@ -87,13 +87,11 @@ export function AuthGate() {
         code === "auth/user-not-found" ||
         code === "auth/invalid-email"
       ) {
-        setError(
-          "Invalid email or password. Access is restricted to granted accounts only."
-        );
+        setError("Wrong email or password! Ask a grown-up if you need help.");
       } else if (code === "auth/too-many-requests") {
-        setError("Too many failed attempts. Please wait a moment and try again.");
+        setError("Too many tries! Wait a little bit and try again.");
       } else {
-        setError("Sign in failed. Please check your credentials and connection.");
+        setError("Could not sign in. Check your internet and try again!");
       }
     } finally {
       setSubmitting(false);
@@ -106,12 +104,10 @@ export function AuthGate() {
     await signOut(auth);
   };
 
-  // If Firebase env vars are not set at all, allow Local Mode directly
   if (!isFirebaseConfigured) {
     return <BookTrackerApp />;
   }
 
-  // Authenticated & authorized
   if (!checking && user) {
     return (
       <BookTrackerApp
@@ -122,86 +118,96 @@ export function AuthGate() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm rounded-3xl bg-slate-900/95 border border-slate-800 shadow-2xl p-6 sm:p-8 space-y-6">
-        <div className="text-center space-y-2">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
-            <BookMarked className="w-7 h-7" />
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="w-full max-w-sm game-card rounded-[2rem] overflow-hidden">
+        {/* Nintendo Red Console Top Header */}
+        <div className="bg-[#e60012] px-6 py-6 text-center border-b-[3px] border-slate-900 relative overflow-hidden">
+          <div className="flex items-center justify-center gap-1.5 mb-2">
+            <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-[#ffd43b] text-slate-900 text-[11px] font-black uppercase tracking-wider game-pill">
+              <Star className="w-3 h-3 fill-slate-900" />
+              Press Start
+            </span>
           </div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-100">
-            BookTracker
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#ffd43b] border-[3px] border-slate-900 shadow-[0_4px_0_#1e293b] flex items-center justify-center text-slate-900 mb-3 animate-game-float">
+            <Gamepad2 className="w-9 h-9 stroke-[2.5]" />
+          </div>
+          <h1 className="text-2xl font-black tracking-tight text-white drop-shadow-[0_2px_0_#1e293b]">
+            BookTracker!
           </h1>
-          <p className="text-xs text-slate-400">
-            Private library access — authorized accounts only
+          <p className="text-xs font-bold text-red-100 mt-1">
+            Super Book Scanner &amp; Home Library Quest
           </p>
         </div>
 
-        {checking ? (
-          <div className="py-6 flex flex-col items-center justify-center gap-3 text-xs text-slate-400">
-            <Loader2 className="w-6 h-6 animate-spin text-sky-400" />
-            <span>Checking your session...</span>
-          </div>
-        ) : (
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label
-                htmlFor="loginEmail"
-                className="block text-xs font-medium text-slate-300 mb-1.5"
-              >
-                Email
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  id="loginEmail"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-500 transition"
-                />
-              </div>
+        <div className="p-6 sm:p-7 bg-white">
+          {checking ? (
+            <div className="py-6 flex flex-col items-center justify-center gap-3 text-sm font-bold text-slate-600">
+              <Loader2 className="w-8 h-8 animate-spin text-[#00a3ff]" />
+              <span>Loading your adventure...</span>
             </div>
+          ) : (
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="loginEmail"
+                  className="block text-xs font-black uppercase tracking-wide text-slate-700 mb-1.5"
+                >
+                  Player Email
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="loginEmail"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="player@example.com"
+                    className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#f0f9ff] border-[2.5px] border-slate-900 text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#00a3ff]"
+                  />
+                </div>
+              </div>
 
-            <div>
-              <label
-                htmlFor="loginPassword"
-                className="block text-xs font-medium text-slate-300 mb-1.5"
+              <div>
+                <label
+                  htmlFor="loginPassword"
+                  className="block text-xs font-black uppercase tracking-wide text-slate-700 mb-1.5"
+                >
+                  Secret Password
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="loginPassword"
+                    type="password"
+                    required
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full pl-10 pr-4 py-3 rounded-2xl bg-[#f0f9ff] border-[2.5px] border-slate-900 text-sm font-bold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#00a3ff]"
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <div className="p-3 rounded-2xl bg-rose-100 border-2 border-slate-900 text-xs font-extrabold text-rose-700">
+                  {error}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full py-3.5 rounded-2xl bg-[#22c55e] text-white text-base font-black tracking-wide game-btn flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  id="loginPassword"
-                  type="password"
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-500 transition"
-                />
-              </div>
-            </div>
-
-            {error && (
-              <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs font-medium text-rose-300">
-                {error}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.98] disabled:opacity-60 text-slate-950 text-sm font-semibold transition cursor-pointer"
-            >
-              {submitting ? "Signing in..." : "Sign In"}
-            </button>
-          </form>
-        )}
+                <Sparkles className="w-5 h-5" />
+                {submitting ? "Entering World..." : "Start Adventure!"}
+              </button>
+            </form>
+          )}
+        </div>
       </div>
     </div>
   );
