@@ -9,6 +9,7 @@ A Progressive Web App (PWA) built with **Next.js** and **Firebase Firestore** fo
   - **Home Batch Mode (Auto-Save):** Rapidly scan your existing home library one by one — new books are automatically saved to your selected default shelf while duplicates are skipped.
 - **Smart Duplicate Detection:** Checks exact ISBN-13 / ISBN-10 matches as well as fuzzy Title + Author similarity to catch different editions or reprints of the same book.
 - **Automatic Metadata Lookup:** Queries the **Google Books API** with an automatic fallback to the **Open Library API**, plus a **Manual Entry Form with Camera Cover Capture** for local, indie, or older books not listed in public APIs.
+- **Private Firebase Authentication Gate:** Email & password sign-in with no public self-registration — only accounts you manually add in Firebase Authentication (and optionally restrict via `NEXT_PUBLIC_ALLOWED_EMAILS`) can access the PWA.
 - **PWA & Offline-First:** Syncs in real time with **Firebase Firestore** while mirroring your catalog to **IndexedDB** so duplicate checks remain fast even offline or in bookstores with weak reception.
 - **Library Management Tools:** Shelf/location tracking, reading status (`unread`, `reading`, `finished`), Wishlist, Loan Tracker, collection statistics, and CSV/JSON export & import.
 

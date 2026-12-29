@@ -1,5 +1,5 @@
-import { BookTrackerApp } from "@/components/BookTrackerApp";
+import { AuthGate } from "@/components/AuthGate";
 
 export default function HomePage() {
-  return <BookTrackerApp />;
+  return <AuthGate />;
 }

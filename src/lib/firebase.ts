@@ -1,4 +1,5 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
+import { getAuth, type Auth } from "firebase/auth";
 import {
   initializeFirestore,
   getFirestore,
@@ -22,27 +23,58 @@ export const isFirebaseConfigured = Boolean(
     firebaseConfig.appId
 );
 
+const allowedEmailsRaw = process.env.NEXT_PUBLIC_ALLOWED_EMAILS || "";
+const allowedEmails = allowedEmailsRaw
+  .split(",")
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
+
+/**
+ * If NEXT_PUBLIC_ALLOWED_EMAILS is set, only listed emails can access the app.
+ * Otherwise, any email account manually granted in Firebase Authentication is allowed.
+ */
+export function isEmailAllowed(email?: string | null): boolean {
+  if (!email) return false;
+  if (allowedEmails.length === 0) return true;
+  return allowedEmails.includes(email.trim().toLowerCase());
+}
+
 let appInstance: FirebaseApp | null = null;
 let dbInstance: Firestore | null = null;
+let authInstance: Auth | null = null;
 
-export function getFirebaseDb(): Firestore | null {
+function getFirebaseApp(): FirebaseApp | null {
   if (!isFirebaseConfigured || typeof window === "undefined") {
     return null;
   }
-
   if (!appInstance) {
     appInstance = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
   }
+  return appInstance;
+}
+
+export function getFirebaseAuth(): Auth | null {
+  const app = getFirebaseApp();
+  if (!app) return null;
+  if (!authInstance) {
+    authInstance = getAuth(app);
+  }
+  return authInstance;
+}
+
+export function getFirebaseDb(): Firestore | null {
+  const app = getFirebaseApp();
+  if (!app) return null;
 
   if (!dbInstance) {
     try {
-      dbInstance = initializeFirestore(appInstance, {
+      dbInstance = initializeFirestore(app, {
         localCache: persistentLocalCache({
           tabManager: persistentMultipleTabManager(),
         }),
       });
     } catch {
-      dbInstance = getFirestore(appInstance);
+      dbInstance = getFirestore(app);
     }
   }
 

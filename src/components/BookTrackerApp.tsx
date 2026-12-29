@@ -14,6 +14,7 @@ import {
   Home,
   Library,
   Loader2,
+  LogOut,
   MapPin,
   Plus,
   Search,
@@ -81,7 +82,12 @@ const STATUS_COLORS: Record<BookStatus, string> = {
   wishlist: "bg-pink-500/15 text-pink-300 border-pink-500/30",
 };
 
-export function BookTrackerApp() {
+interface BookTrackerAppProps {
+  userEmail?: string;
+  onSignOut?: () => Promise<void>;
+}
+
+export function BookTrackerApp({ userEmail, onSignOut }: BookTrackerAppProps) {
   const [books, setBooks] = useState<Book[]>([]);
   const [storageSource, setStorageSource] = useState<"firebase" | "local">(
     isFirebaseConfigured ? "firebase" : "local"
@@ -480,29 +486,42 @@ export function BookTrackerApp() {
             })}
           </nav>
 
-          {/* Storage sync pill */}
-          <div
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
-              storageSource === "firebase"
-                ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/25"
-                : "bg-amber-500/10 text-amber-300 border-amber-500/25"
-            }`}
-            title={
-              storageSource === "firebase"
-                ? "Connected to Firebase Firestore"
-                : "Local Mode (IndexedDB) — configure .env.local for Firebase"
-            }
-          >
-            {storageSource === "firebase" ? (
-              <>
-                <Cloud className="w-3.5 h-3.5" />
-                <span className="hidden xs:inline">Cloud</span>
-              </>
-            ) : (
-              <>
-                <CloudOff className="w-3.5 h-3.5" />
-                <span className="hidden xs:inline">Local</span>
-              </>
+          {/* Storage sync pill + Sign Out */}
+          <div className="flex items-center gap-2">
+            <div
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
+                storageSource === "firebase"
+                  ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/25"
+                  : "bg-amber-500/10 text-amber-300 border-amber-500/25"
+              }`}
+              title={
+                storageSource === "firebase"
+                  ? "Connected to Firebase Firestore"
+                  : "Local Mode (IndexedDB) — configure .env.local for Firebase"
+              }
+            >
+              {storageSource === "firebase" ? (
+                <>
+                  <Cloud className="w-3.5 h-3.5" />
+                  <span className="hidden xs:inline">Cloud</span>
+                </>
+              ) : (
+                <>
+                  <CloudOff className="w-3.5 h-3.5" />
+                  <span className="hidden xs:inline">Local</span>
+                </>
+              )}
+            </div>
+            {onSignOut && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                title={userEmail ? `Sign out (${userEmail})` : "Sign out"}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/25 text-xs font-medium transition cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
             )}
           </div>
         </div>
@@ -1239,6 +1258,23 @@ export function BookTrackerApp() {
                   ? "Your book library is synced in real time with Firebase Firestore and cached locally on this device for instant offline duplicate checks at bookstores."
                   : "The app is currently storing data locally in your browser (IndexedDB). To enable Firebase Cloud Sync, copy .env.local.example to .env.local and add your Firebase project keys."}
               </p>
+              {userEmail && (
+                <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-xs">
+                  <span className="text-slate-400">
+                    Signed in as:{" "}
+                    <strong className="text-slate-200">{userEmail}</strong>
+                  </span>
+                  {onSignOut && (
+                    <button
+                      type="button"
+                      onClick={onSignOut}
+                      className="text-rose-400 hover:text-rose-300 font-semibold cursor-pointer"
+                    >
+                      Sign Out
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Backup & Export */}
